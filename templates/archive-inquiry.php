@@ -35,7 +35,7 @@ get_header();
 						<a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
 						<?php if ( post_password_required() ) : ?> 🔒<?php endif; ?>
 					</td>
-					<td><?php echo esc_html( (string) get_post_meta( get_the_ID(), '_inquiry_author_name', true ) ?: __( '익명', 'wp-qna-board' ) ); ?></td>
+					<td><?php echo esc_html( inquiry_board_public_author( (int) get_the_ID() ) ); ?></td>
 					<td><?php echo esc_html( get_the_date() ); ?></td>
 				</tr>
 			<?php endwhile; ?>

@@ -1,6 +1,6 @@
 <?php
 /**
- * 헤드리스 REST(qna/v1) 셀프체크 (v0.13.0).
+ * 헤드리스 REST(qna/v1)·공개 이름 가리기 셀프체크 (v0.14.0).
  *
  * 실행: wp eval-file wp-content/plugins/wp-qna-board/tests/test-rest.php
  *
@@ -10,7 +10,8 @@
  * 검증
  *  1. 비밀글 상세는 본문·답변 없이 protected=true, 틀린 비밀번호 403, 맞으면 본문
  *  2. 어떤 응답에도 작성자 이메일·연락처가 없다
- *  3. 작성: 필수값 누락 400, 정상 입력 201 + 카테고리·작성자 메타 저장
+ *  3. 공개 이름은 첫 글자만(REST·피드·댓글·GraphQL), 관리자 답변·관리자 화면은 원래 이름, 저장값 무변경
+ *  4. 작성: 필수값 누락 400, 정상 입력 201 + 카테고리·작성자 메타 저장
  */
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
@@ -67,7 +68,38 @@ try {
 	$all = wp_json_encode( [ $d, $r->get_data(), $p, $call( 'GET', '/inquiries' )->get_data() ] );
 	$check( '응답에 이메일·연락처 없음', strpos( $all, 'secret-mail@example.com' ) === false && strpos( $all, '010-9999-0000' ) === false );
 
-	// 3. 작성
+	// 3. 이름 가리기
+	foreach ( [ '홍길동' => '홍○○', ' 이 근수' => '이○○', '김' => '김○○', 'Daniel Kim' => 'D○○', 'a@b.com' => 'a○○', '★학생' => '학○○', '&lt;b&gt;박' => 'b○○', '익명' => '익명', '' => '익명', '***' => '익명', "\xff" => '익명' ] as $in => $out ) {
+		$check( '이름 "' . esc_html( (string) $in ) . '" → ' . $out, inquiry_board_mask_name( (string) $in ) === $out );
+	}
+	$mkc = static fn( int $pid, string $name, bool $admin ) => (int) wp_insert_comment( [ 'comment_post_ID' => $pid, 'comment_author' => $name, 'comment_content' => 'gql-비밀답변', 'comment_approved' => 1, 'comment_type' => 'comment', 'comment_meta' => $admin ? [ '_is_admin_reply' => 1 ] : [] ] );
+	$c1  = $mkc( $pub->ID, '시험자', false );
+	$c2  = $mkc( $pub->ID, '담당컨설턴트', true );
+	$c3  = $mkc( $priv->ID, '시험자', false );
+	$p   = $call( 'GET', '/inquiry', [ 'slug' => rawurldecode( $pub->post_name ) ] )->get_data();
+	$u   = $call( 'POST', '/inquiry/' . $priv->ID . '/unlock', [ 'password' => 'pw1234' ] )->get_data();
+	$check( 'REST 상세·답글 가림, 관리자 답변 이름 유지', $p['author'] === '시○○' && array_column( $p['answers'], 'author' ) === [ '시○○', '담당컨설턴트' ] );
+	$check( 'REST 어디에도 전체 이름 없음', strpos( wp_json_encode( [ $p, $u, $d, $call( 'GET', '/inquiries' )->get_data() ], JSON_UNESCAPED_UNICODE ), '시험자' ) === false );
+	$check( '댓글 피드 이름 가림', get_comment_author( $c1 ) === '시○○' && strpos( get_comment_author( $c2 ), '담당컨설턴트' ) === 0 );
+	$GLOBALS['post'] = $pub;
+	setup_postdata( $pub );
+	$check( '글 피드 이름 가림', get_the_author() === '시○○' );
+	$check( '저장값 무변경', get_post_meta( $pub->ID, '_inquiry_author_name', true ) === '시험자' && get_comment( $c1 )->comment_author === '시험자' );
+	if ( function_exists( 'graphql' ) ) {
+		$g = wp_json_encode( graphql( [ 'query' => '{comments(first:100){nodes{databaseId content author{node{name}}}}}' ] ), JSON_UNESCAPED_UNICODE );
+		$check( 'GraphQL 에 inquiry 답변 없음', strpos( $g, 'gql-비밀답변' ) === false && strpos( $g, '"databaseId":' . $c3 ) === false );
+	}
+	$admins = get_users( [ 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ] );
+	wp_set_current_user( (int) $admins[0] );
+	require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+	require_once ABSPATH . 'wp-admin/includes/screen.php';
+	set_current_screen( 'edit-inquiry' );
+	$check( '관리자 화면은 전체 이름', is_admin() && get_the_author() === '시험자' && get_comment_author( $c1 ) === '시험자' );
+	wp_set_current_user( 0 );
+	$check( '관리자 화면 경로라도 비로그인은 가림', get_the_author() === '시○○' );
+	unset( $GLOBALS['current_screen'] );
+
+	// 4. 작성
 	$ts = ( time() - 10 ) . '.' . hash_hmac( 'sha256', (string) ( time() - 10 ), inquiry_board_get_secret() );
 	$r  = $call( 'POST', '/inquiries', [ 'inquiry_ts' => $ts, 'cf-turnstile-response' => 'x' ] );
 	$check( '필수값 누락 400', $r->get_status() === 400 );

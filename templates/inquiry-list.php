@@ -81,7 +81,7 @@ $write_url = add_query_arg( 'ipv', 'write', $base_url );
 				$post_id    = (int) get_the_ID();
 				$terms      = get_the_terms( $post_id, 'inquiry_category' );
 				$cat_label  = ( $terms && ! is_wp_error( $terms ) ) ? $terms[0]->name : '';
-				$author_nm     = (string) get_post_meta( $post_id, '_inquiry_author_name', true );
+				$author_nm     = inquiry_board_public_author( $post_id );
 				$is_locked     = post_password_required( $post_id );
 				$comment_count = (int) get_comments_number( $post_id );
 				?>
@@ -95,7 +95,7 @@ $write_url = add_query_arg( 'ipv', 'write', $base_url );
 							<span class="inq-comment-count" aria-label="<?php echo esc_attr( sprintf( __( '답변 %d개', 'wp-qna-board' ), $comment_count ) ); ?>"><?php echo (int) $comment_count; ?></span>
 						<?php endif; ?>
 					</td>
-					<td class="col-author"><?php echo esc_html( $author_nm !== '' ? $author_nm : __( '익명', 'wp-qna-board' ) ); ?></td>
+					<td class="col-author"><?php echo esc_html( $author_nm ); ?></td>
 					<td class="col-date"><?php echo esc_html( get_the_date() ); ?></td>
 				</tr>
 				<?php

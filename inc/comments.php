@@ -40,8 +40,26 @@ function inquiry_board_filter_author_badge( $author, $comment_ID, $comment ) {
 	if ( get_comment_meta( $comment_ID, '_is_admin_reply', true ) ) {
 		return $author . ' [' . esc_html__( '관리자 답변', 'wp-qna-board' ) . ']';
 	}
+	// 방문자 답글 — 댓글 피드 등 공개 출력에서는 이름을 가린다. 관리자 답변 판정은 REST·답변 스레드와 같다.
+	$staff = (int) $comment->user_id > 0 && user_can( (int) $comment->user_id, 'moderate_comments' );
+	if ( ! $staff && ! inquiry_board_can_see_full_name() ) {
+		return inquiry_board_mask_name( (string) $author );
+	}
 	return $author;
 }
+
+/**
+ * WPGraphQL 에서 inquiry 답변을 숨긴다. (v0.14.0)
+ * inquiry CPT 는 GraphQL 에 없지만 답변(comment)은 따로 조회돼, 비밀글 답변 내용과 작성자명이 비로그인에게 나갔다.
+ */
+add_filter( 'graphql_data_is_private', static function ( $is_private, $model_name, $data ) {
+	if ( $model_name === 'CommentObject' && ! empty( $data->comment_post_ID )
+		&& get_post_type( (int) $data->comment_post_ID ) === 'inquiry'
+		&& ! current_user_can( 'moderate_comments' ) ) {
+		return true;
+	}
+	return $is_private;
+}, 10, 3 );
 
 /**
  * inquiry CPT 의 댓글 폼: 본인/관리자 외에는 폼 자체 출력 막음.

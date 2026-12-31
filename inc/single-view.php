@@ -12,6 +12,28 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * 공개 화면·피드·REST 에 내보낼 이름 — 첫 글자만 남긴다("김○○"). 글자 수도 드러내지 않는다. (v0.14.0)
+ * 저장된 메타·댓글 작성자명은 바꾸지 않는다. 관리자 화면·알림 메일·CRM 은 원본을 그대로 읽는다.
+ */
+function inquiry_board_mask_name( string $name ): string {
+	$name = trim( html_entity_decode( $name, ENT_QUOTES, 'UTF-8' ) );
+	if ( $name === '익명' || ! preg_match( '/[\p{L}\p{N}]/u', $name, $m ) ) {
+		return __( '익명', 'wp-qna-board' );
+	}
+	return $m[0] . '○○';
+}
+
+/** 글 작성자의 공개용 이름 */
+function inquiry_board_public_author( int $post_id ): string {
+	return inquiry_board_mask_name( (string) get_post_meta( $post_id, '_inquiry_author_name', true ) );
+}
+
+/** 전체 이름을 보여도 되는 화면인가 — wp-admin 의 편집 권한자. admin-ajax 의 비로그인 요청도 is_admin() 이라 권한까지 본다 */
+function inquiry_board_can_see_full_name(): bool {
+	return is_admin() && current_user_can( 'edit_posts' );
+}
+
+/**
  * inquiry 글의 작성자 표시명을 익명 작성자 이름(_inquiry_author_name) 으로 치환.
  * post_author 자체는 administrator user id 가 박혀 있지만 화면 표시는 익명 이름으로.
  */
@@ -28,6 +50,9 @@ function inquiry_board_filter_author_name( $name ) {
 	if ( ! $post || $post->post_type !== 'inquiry' ) {
 		return $name;
 	}
+	if ( ! inquiry_board_can_see_full_name() ) {
+		return inquiry_board_public_author( (int) $pid );
+	}
 	$meta = (string) get_post_meta( $pid, '_inquiry_author_name', true );
 	return $meta !== '' ? $meta : $name;
 }
@@ -43,6 +68,9 @@ function inquiry_board_filter_author_meta( $value, $field, $user_id ) {
 	$post = get_post( $pid );
 	if ( ! $post || $post->post_type !== 'inquiry' ) {
 		return $value;
+	}
+	if ( ! inquiry_board_can_see_full_name() ) {
+		return inquiry_board_public_author( (int) $pid );
 	}
 	$meta = (string) get_post_meta( $pid, '_inquiry_author_name', true );
 	return $meta !== '' ? $meta : $value;
@@ -238,7 +266,7 @@ function inquiry_board_render_comment_thread( int $post_id, bool $is_owner ): st
 				<li>
 					<article id="inquiry-comment-<?php echo esc_attr( (string) $cid ); ?>" class="<?php echo esc_attr( $bubble_cls ); ?>">
 						<header class="inquiry-msg-head">
-							<strong><?php echo esc_html( (string) $c->comment_author ); ?></strong>
+							<strong><?php echo esc_html( $is_admin_reply ? (string) $c->comment_author : inquiry_board_mask_name( (string) $c->comment_author ) ); ?></strong>
 							<time datetime="<?php echo esc_attr( mysql2date( DATE_W3C, $c->comment_date_gmt, false ) ); ?>"><?php echo esc_html( mysql2date( $date_fmt, $c->comment_date, true ) ); ?></time>
 							<span class="inquiry-msg-role <?php echo esc_attr( $role_cls ); ?>"><?php echo esc_html( $role_label ); ?></span>
 						</header>

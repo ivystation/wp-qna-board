@@ -11,7 +11,7 @@
  *   GET  /qna/v1/form                        작성 폼 정보 (카테고리·서명 시각·Turnstile 사이트키·비밀글 설정)
  *   POST /qna/v1/inquiries                   작성 — 검증·스팸 방어는 폼과 같은 inquiry_board_create_inquiry()
  *
- * 작성자 이메일·연락처·IP 는 어떤 응답에도 넣지 않는다. 응답은 캐시하지 않는다(Varnish 가 REST 를 4시간 잡는다).
+ * 작성자 전체 이름(v0.14.0 부터 "김○○")·이메일·연락처·IP 는 어떤 응답에도 넣지 않는다. 응답은 캐시하지 않는다(Varnish 가 REST 를 4시간 잡는다).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -76,13 +76,12 @@ function inquiry_board_rest_category( int $post_id ): ?array {
 
 /** 목록·상세 공통 필드 — 기존 목록 화면(templates/inquiry-list.php)이 보여 주는 값과 같다 */
 function inquiry_board_rest_summary( WP_Post $post ): array {
-	$name = (string) get_post_meta( $post->ID, '_inquiry_author_name', true );
 	return [
 		'id'        => (int) $post->ID,
 		'slug'      => rawurldecode( $post->post_name ),
 		'title'     => html_entity_decode( $post->post_title, ENT_QUOTES, 'UTF-8' ), // get_the_title 은 비밀글에 "보호된 글:" 을 붙인다
 		'category'  => inquiry_board_rest_category( (int) $post->ID ),
-		'author'    => $name !== '' ? $name : __( '익명', 'wp-qna-board' ),
+		'author'    => inquiry_board_public_author( (int) $post->ID ), // 전체 이름은 어떤 응답에도 넣지 않는다
 		'date'      => mysql_to_rfc3339( $post->post_date ),
 		'protected' => $post->post_password !== '',
 		'answer_count' => (int) get_comments_number( $post->ID ),
@@ -109,7 +108,7 @@ function inquiry_board_rest_body( WP_Post $post ): array {
 		$admin = (bool) get_comment_meta( (int) $c->comment_ID, '_is_admin_reply', true )
 			|| ( (int) $c->user_id > 0 && user_can( (int) $c->user_id, 'moderate_comments' ) );
 		$answers[] = [
-			'author'  => (string) $c->comment_author,
+			'author'  => $admin ? (string) $c->comment_author : inquiry_board_mask_name( (string) $c->comment_author ),
 			'date'    => mysql_to_rfc3339( $c->comment_date ),
 			'admin'   => $admin,
 			'content' => wpautop( make_clickable( wp_kses_post( (string) $c->comment_content ) ) ),

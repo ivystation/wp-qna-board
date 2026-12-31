@@ -21,7 +21,7 @@ while ( have_posts() ) :
 		<header class="entry-header">
 			<h1 class="entry-title"><?php the_title(); ?></h1>
 			<p class="entry-meta">
-				<span class="author"><?php echo esc_html( (string) get_post_meta( $post_id, '_inquiry_author_name', true ) ?: __( '익명', 'wp-qna-board' ) ); ?></span>
+				<span class="author"><?php echo esc_html( inquiry_board_public_author( (int) $post_id ) ); ?></span>
 				<time datetime="<?php echo esc_attr( get_the_date( DATE_W3C ) ); ?>"><?php echo esc_html( get_the_date() ); ?></time>
 				<?php $views = (int) get_post_meta( $post_id, '_inquiry_view', true ); ?>
 				<?php if ( $views ) : ?><span class="views"><?php echo esc_html( sprintf( __( '조회 %d', 'wp-qna-board' ), $views ) ); ?></span><?php endif; ?>

@@ -4,7 +4,7 @@ Tags: q-and-a, anonymous, board, kboard-migration, password-protected
 Requires at least: 6.0
 Tested up to: 6.5
 Requires PHP: 8.0
-Stable tag: 0.13.0
+Stable tag: 0.14.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -47,6 +47,10 @@ KBoard `category1`/`category2` 와 새 5개 슬롯의 매핑은 `inc/migration-m
 `secret=1` 인데 비번 없는 글은 무작위 8자 영숫자로 발급되고 `wp-content/private/inquiry/inquiry-migration-passwords.csv` 에 산출된다 (`.htaccess deny` 자동).
 
 == Changelog ==
+
+= 0.14.0 =
+* security(privacy): 공개 화면·REST `qna/v1`·RSS 피드에서 작성자와 방문자 답글의 이름을 첫 글자만 보인다("김○○"). 저장된 값은 그대로이고 관리자 화면·알림 메일은 전체 이름을 쓴다. 관리자 답변의 이름은 가리지 않는다.
+* security(privacy): WPGraphQL 이 inquiry 답변(비밀글 포함)의 내용과 작성자명을 비로그인에게 내보내던 것을 막는다.
 
 = 0.13.0 =
 * 헤드리스 프론트용 REST `qna/v1` — 목록·상세·비밀글 열기(IP 당 10분 10회)·작성 폼 정보·작성. inquiry CPT 의 wp/v2 노출은 계속 막는다.
