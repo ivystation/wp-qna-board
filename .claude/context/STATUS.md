@@ -1,7 +1,7 @@
 ---
 audience: dev
 visibility: internal
-updated: 2026-06-29
+updated: 2026-12-31
 ---
 
 # 작업 현황 (STATUS) — wp-qna-board
@@ -25,6 +25,7 @@ updated: 2026-06-29
 
 ## 📌 최근 완료 (최신순, 5개까지만 유지)
 
+- 2026-12-31 — security(privacy): 공개 이름은 첫 글자만, WPGraphQL 답변 비공개 (v0.14.0). 새 출력 경로는 `inquiry_board_public_author()` 를 쓴다
 - 2026-05-19 — refine(list): 모바일 목록 마진 최소화 + 메타 micro 톤 (v0.5.5) (b07ca76)
 - 2026-05-19 — feat(list): 목록 테이블 모바일 카드형 stack 레이아웃 (v0.5.4) (3e539ef)
 - 2026-05-17 — fix(button): primary CTA를 검정(deep ink)으로 통일 + 이름·이메일·비밀번호 3-col grid (v0.5.3) (a44547a)
